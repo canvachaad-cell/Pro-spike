@@ -20,6 +20,12 @@ description: "Loaded when the agent needs to know the shape of data files."
 - **flexgate_ledger.csv / flexgate2_ledger.csv**: `ENTRY_DATE, SYMBOL, ENTRY_PRICE, ATR14, STOP_LOSS, TAKE_PROFIT, ENTRY_AI_PROB, ENTRY_WHALE_DENSITY, REC_POS_SIZE_INR, STATUS, EXIT_DATE, EXIT_PRICE`
 *(Note: FlexGate ledgers use CHANDELIER_EXIT logic but schema headers remain consistent for simulation).*
 
+### Prospective Alpha Pre-Ledger Capture & Paper Evaluation (`prospective_alpha_logger.py`)
+- **alpha_preledger_sessions.csv**: `SESSION_DATE, CAPTURE_TS, RUN_STATUS, FEED_COMPLETE, NSE_COUNT, NSE_MED20, BSE_COUNT, BSE_MED20, MODEL_FILE, MODEL_SHA256, MODEL_MTIME, N_CANDIDATES, SOURCE`
+- **alpha_preledger_candidates.csv**: `SESSION_DATE, CAPTURE_TS, SYMBOL, TRIGGER_DATE, EXCHANGE, CLOSE, AI_WIN_PROBABILITY, SIS, Whale_Density, Implied_Trades, DELIV_PER, DELIVERY_TURNOVER, ATW, ATR14, N_CONCURRENT, CROWDING_RISK, ATW_SURGE_20D, DT_VENUE_PCT, CDH, SC_ATW, SC_DT, SC_CDH, ADDITIVE_SCORE, PASS_ALPHA_CONTROL, PASS_SCORECARD, PASS_LOW_ATW, VETO_STATUS, INTEREST_COVERAGE_TREND, INTEREST_COVERAGE_IMPROVING, FUND_CACHE_TS, FUND_KNOWN_PRE_SIGNAL`
+- **prospective_paper_trades.csv**: `SYMBOL, TRIGGER_DATE, SIGNAL_DATE, ENTRY_DATE, EXCHANGE, ENTRY_PRICE, LAST_CLOSE, D_RISK, STOP_LOSS, TAKE_PROFIT, SHARES, ENTRY_COST, MOMENTUM_QUEUED, INTEREST_COVERAGE_IMPROVING, ARM, COST_BPS, EXIT_DATE, EXIT_PRICE, EXIT_REASON, NET_PNL, NET_R`
+- **prospective_paper_summary.json**: JSON summary containing `as_of_session`, `n_sessions_logged`, `run_status_counts`, `decision_gate` (`>= 100` opps across `>= 12` weeks), `arms` (`ALPHA_CONTROL`, `ALPHA_IC_TIEBREAK`, `ADDITIVE_SCORECARD`, `ALPHA_LOW_ATW` @ 10/25 bp), and `interest_coverage_observational`.
+
 ### Real-Time Data
 - **dashboard_cloud.csv**: Must contain `SYMBOL` and `CLOSE` for MTM (Mark-to-Market) calculations.
 

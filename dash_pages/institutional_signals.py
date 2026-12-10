@@ -1,10 +1,13 @@
 import dash
 from dash import html, dcc, Input, Output
+import json
 import pandas as pd
 import os
 import time
 from functools import lru_cache
 
+from dash_pages._alpha_scores import SCORE_COLUMNS, latest_alpha_scores
+from prospective_alpha_logger import _load_pre_signal_fundamental_info
 from live_price_fetcher import (
     get_live_quotes,
     compute_trade_proximity,
@@ -180,18 +183,27 @@ def _num(v, default=None):
         return default
 
 
-def _prob_cell(v):
+def _alpha_score_cell(v, session, entry_score):
     pct = _num(v)
+    score_date = session.strftime("%d %b %Y") if pd.notna(session) else "unavailable"
+    entry = f"{entry_score:.2f}" if entry_score is not None else "unavailable"
+    detail = f"Market session {score_date} · Entry score {entry}"
     if pct is None:
-        return html.Div("-", className="text-on-surface-variant")
-    bar = "bg-primary" if pct >= 80 else ("bg-secondary" if pct >= 60 else "bg-on-surface-variant")
-    txt = "text-primary" if pct >= 80 else ("text-secondary" if pct >= 60 else "text-on-surface-variant")
-    return html.Div(
-        className="flex items-center gap-2",
-        children=[
+        value = html.Span("—", className="text-on-surface-variant")
+        label = "Current Alpha score unavailable"
+    else:
+        bar = "bg-primary" if pct >= 80 else ("bg-secondary" if pct >= 60 else "bg-on-surface-variant")
+        txt = "text-primary" if pct >= 80 else ("text-secondary" if pct >= 60 else "text-on-surface-variant")
+        value = html.Div([
             html.Div(className=f"h-1.5 rounded-full {bar}", style={"width": f"{min(pct, 100)}%", "minWidth": "4px"}),
-            html.Span(f"{pct:.1f}%", className=f"{txt}"),
-        ],
+            html.Span(f"{pct:.2f}", className=txt),
+        ], className="flex items-center gap-2")
+        label = f"Current Alpha score {pct:.2f} out of 100"
+    return html.Div(
+        [value, html.Span(detail, role="tooltip", className="alpha-score-detail")],
+        className="alpha-score-cell",
+        tabIndex=0,
+        **{"aria-label": f"{label}. {detail}"},
     )
 
 
@@ -271,6 +283,7 @@ def legacy_table():
 
 def alpha_table(ledger_path=None):
     df = load_csv(ALPHA_FILE)
+    entry_scores = {}
 
     if ledger_path and os.path.exists(ledger_path):
         ledger_df = load_csv(ledger_path)
@@ -292,8 +305,10 @@ def alpha_table(ledger_path=None):
                 missing_records = []
                 for _, a_row in active_ledger.iterrows():
                     s = a_row.get("SYMBOL", "")
-                    entry_dt = pd.to_datetime(a_row.get("ENTRY_DATE", ""))
+                    entry_dt = pd.to_datetime(a_row.get("ENTRY_DATE"), format="mixed", errors="coerce")
                     d = entry_dt.strftime("%Y-%m-%d") if pd.notna(entry_dt) else ""
+                    if d:
+                        entry_scores[(s, d)] = _num(a_row.get("ENTRY_AI_PROB"))
                     if (s, d) not in existing_keys:
                         missing_records.append({
                             "SYMBOL": s,
@@ -303,10 +318,6 @@ def alpha_table(ledger_path=None):
                             "ENTRY_PRICE": a_row.get("ENTRY_PRICE", 0.0),
                             "STOP_LOSS": a_row.get("STOP_LOSS", 0.0),
                             "TAKE_PROFIT": a_row.get("TAKE_PROFIT", 0.0),
-                            "AI_WIN_PROBABILITY": a_row.get("ENTRY_AI_PROB", 60.0),
-                            "SIS": a_row.get("ENTRY_SIS", np.nan),
-                            "Whale_Density": a_row.get("ENTRY_WHALE_DENSITY", 0.0),
-                            "Implied_Trades": a_row.get("ENTRY_IMPLIED_TRADES", 0.0),
                             "REC_POS_SIZE_INR": 100000.0,
                             "ATR14": a_row.get("ATR14", 0.0),
                         })
@@ -318,17 +329,47 @@ def alpha_table(ledger_path=None):
     if df.empty:
         return _empty_panel("⚠️ No stocks passed the Path A ML Gate today.")
 
-    if "DATE" in df.columns:
-        df["_DATE_SORT"] = pd.to_datetime(df["DATE"], format="mixed", errors="coerce")
-        df = df.sort_values(by="_DATE_SORT", ascending=False).drop(columns=["_DATE_SORT"])
-        df = df.assign(DATE=_fmt_date(df["DATE"]))
+    df = df.copy()
+    date_values = df.get("DATE", pd.Series(pd.NaT, index=df.index))
+    trigger_dates = pd.to_datetime(date_values, format="mixed", errors="coerce").dt.normalize()
+    df["_newest"] = trigger_dates.eq(trigger_dates.max())
+    entry_keys = zip(df["SYMBOL"], trigger_dates.dt.strftime("%Y-%m-%d"))
+    df["_entry_score"] = [entry_scores.get(key) for key in entry_keys]
+    df["DATE"] = trigger_dates.dt.strftime("%d %b %Y")
+    df["_signal_epoch"] = (trigger_dates + pd.Timedelta(hours=15, minutes=30)).map(
+        lambda d: d.timestamp() if pd.notna(d) else 0.0
+    )
+
+    loaded_fund_caches = []
+    for fpath in (
+        os.path.join("data", "fundamental_cache.json"),
+        os.path.join("data", "fundamental_analysis_cache.json"),
+    ):
+        if os.path.exists(fpath):
+            try:
+                with open(fpath, "r", encoding="utf-8") as f:
+                    loaded_fund_caches.append(json.load(f))
+            except (OSError, json.JSONDecodeError) as exc:
+                print(f"[WARNING] Unable to read fundamental cache {fpath}: {exc}")
+
+    ic_trends = []
+    for sym_v, ep_v in zip(df["SYMBOL"].astype(str).str.strip().str.upper(), df["_signal_epoch"]):
+        info = _load_pre_signal_fundamental_info(sym_v, float(ep_v), caches=loaded_fund_caches)
+        ic_trends.append(info.get("INTEREST_COVERAGE_TREND", "UNKNOWN"))
+    df["INT_COV"] = ic_trends
+
+    session, scores = latest_alpha_scores()
+    for column in SCORE_COLUMNS:
+        df[column] = df["SYMBOL"].map(scores[column])
+    df = df.sort_values(["AI_WIN_PROBABILITY", "SYMBOL"], ascending=[False, True], na_position="last")
 
     quotes = get_live_quotes()
-    cols = ["SYMBOL", "AI_WIN_PROBABILITY", "DATE", "EXCHANGE", "ENTRY_PRICE", "CMP", "SL_PROXIMITY", "SIS", "Whale_Density", "Implied_Trades", "STOP_LOSS", "TAKE_PROFIT", "REC_POS_SIZE_INR", "ATR14"]
-    avail = [c for c in cols if c in df.columns or c in ("CMP", "SL_PROXIMITY")]
+    cols = ["SYMBOL", "AI_WIN_PROBABILITY", "INT_COV", "DATE", "EXCHANGE", "ENTRY_PRICE", "CMP", "SL_PROXIMITY", "SIS", "Whale_Density", "Implied_Trades", "STOP_LOSS", "TAKE_PROFIT", "REC_POS_SIZE_INR", "ATR14"]
+    avail = [c for c in cols if c in df.columns or c in ("CMP", "SL_PROXIMITY", "INT_COV")]
     wide = {
         "SYMBOL": "minmax(140px, 1.4fr)",
         "AI_WIN_PROBABILITY": "minmax(110px, 1.1fr)",
+        "INT_COV": "minmax(115px, 1fr)",
         "DATE": "minmax(105px, 1fr)",
         "CMP": "minmax(125px, 1.2fr)",
         "SL_PROXIMITY": "minmax(145px, 1.4fr)",
@@ -336,6 +377,8 @@ def alpha_table(ledger_path=None):
         "TAKE_PROFIT": "minmax(135px, 1.2fr)",
     }
     labels = {
+        "AI_WIN_PROBABILITY": "Alpha Model Score",
+        "INT_COV": "INT. COV",
         "CMP": "CMP (LIVE)",
         "SL_PROXIMITY": "SL PROXIMITY",
     }
@@ -355,7 +398,8 @@ def alpha_table(ledger_path=None):
         cells = []
         for c in avail:
             if c == "SYMBOL":
-                cells.append(html.Div(sym, className="font-semibold text-on-surface"))
+                hint = {"title": "Newest signal date", "aria-label": f"{sym}, newest signal date"} if r["_newest"] else {}
+                cells.append(html.Div(sym, className="font-semibold text-on-surface", **hint))
             elif c == "CMP":
                 pnl_str = f" ({'+' if prox['pnl_pct'] >= 0 else ''}{prox['pnl_pct']:.1f}%)" if prox['pnl_pct'] is not None else ""
                 color_cls = "text-[#2ecc71]" if (prox['pnl_pct'] is not None and prox['pnl_pct'] >= 0) else ("text-[#e74c3c]" if (prox['pnl_pct'] is not None and prox['pnl_pct'] < 0) else "text-on-surface")
@@ -374,7 +418,18 @@ def alpha_table(ledger_path=None):
             elif c == "EXCHANGE":
                 cells.append(html.Div(str(r.get(c, "-")), className="text-on-surface-variant uppercase text-xs"))
             elif c == "AI_WIN_PROBABILITY":
-                cells.append(_prob_cell(r.get(c)))
+                cells.append(_alpha_score_cell(r[c], session, _num(r["_entry_score"])))
+            elif c == "INT_COV":
+                ic_raw = str(r.get("INT_COV", "UNKNOWN")).strip().lower()
+                if ic_raw == "improving":
+                    ic_lbl, ic_cls = "Improving", "text-xs font-semibold px-2 py-0.5 rounded-full bg-[#2ecc71]/15 text-[#2ecc71] w-fit"
+                elif ic_raw == "deteriorating":
+                    ic_lbl, ic_cls = "Deteriorating", "text-xs font-medium px-2 py-0.5 rounded-full bg-[#f39c12]/15 text-[#f39c12] w-fit"
+                elif ic_raw == "stable":
+                    ic_lbl, ic_cls = "Stable", "text-xs font-medium text-on-surface-variant"
+                else:
+                    ic_lbl, ic_cls = "Unknown", "text-xs text-on-surface-variant/70"
+                cells.append(html.Div(ic_lbl, className=ic_cls))
             elif c == "STOP_LOSS":
                 cells.append(html.Div(_sl_tp_str(r.get(c), entry), className="text-error text-right font-mono tabular-nums"))
             elif c == "TAKE_PROFIT":
@@ -390,9 +445,9 @@ def alpha_table(ledger_path=None):
             else:
                 raw = r.get(c)
                 cells.append(html.Div("-" if raw is None or pd.isna(raw) else str(raw), className="text-on-surface"))
-        rows.append(_grid_row(cells, tpl))
+        rows.append(_grid_row(cells, tpl, "alpha-newest-signal" if r["_newest"] else ""))
 
-    return _grid_table(avail, rows, min_width=1380, wide=wide, labels=labels)
+    return _grid_table(avail, rows, min_width=1495, wide=wide, labels=labels)
 
 
 _STATUS_BADGE = {

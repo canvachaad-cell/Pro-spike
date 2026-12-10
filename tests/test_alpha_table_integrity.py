@@ -7,6 +7,8 @@ import pytest
 # Ensure Dash app is initialized before importing pages
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import dash_app_v2
+import dash_pages.institutional_signals as inst_sig
+from dash_pages._alpha_scores import SCORE_COLUMNS, score_snapshot
 from dash_pages.institutional_signals import _fmt_date
 from ledger_manager import _hydrate_missing_active_watchlist
 
@@ -51,18 +53,71 @@ def test_alpha_watchlist_data_completeness():
         assert float(nath["SIS"]) > 0.90, f"Expected NATHBIOGEN SIS > 0.90, got {nath['SIS']}"
 
 
-def test_alpha_table_sorting():
-    """Verify that descending date sorting orders newest dates first."""
-    path = os.path.join("data", "sbia_alpha_watchlist.csv")
-    df = pd.read_csv(path)
+def test_alpha_table_sorting(tmp_path, monkeypatch):
+    watchlist = pd.DataFrame([
+        {"SYMBOL": "NEW", "DATE": "2026-12-10 12:00:00", "AI_WIN_PROBABILITY": 95},
+        {"SYMBOL": "OLDER", "DATE": "2026-12-08", "AI_WIN_PROBABILITY": 60},
+        {"SYMBOL": "ALSO_NEW", "DATE": "2026-12-10", "AI_WIN_PROBABILITY": 85},
+        {"SYMBOL": "NO_PRICE", "DATE": None, "AI_WIN_PROBABILITY": 99},
+    ]).assign(CLOSE=100, ENTRY_PRICE=100, STOP_LOSS=95, TAKE_PROFIT=110)
+    ledger_path = tmp_path / "ledger.csv"
+    pd.DataFrame([{
+        "SYMBOL": "HELD", "ENTRY_DATE": "2026-12-03", "STATUS": "ACTIVE",
+        "ENTRY_PRICE": 100, "STOP_LOSS": 95, "TAKE_PROFIT": 110, "ENTRY_AI_PROB": 88,
+    }]).to_csv(ledger_path, index=False)
+    watchlist_path = tmp_path / "watchlist.csv"
+    watchlist.to_csv(watchlist_path, index=False)
+    monkeypatch.setattr(inst_sig, "ALPHA_FILE", watchlist_path)
+    monkeypatch.setattr(inst_sig, "CLOUD_FILE", tmp_path / "empty.csv")
+    monkeypatch.setattr(inst_sig, "get_live_quotes", lambda: {})
+    scores = pd.DataFrame([
+        [0.91, 5, 20000, 82], [0.87, 4, 25000, 66], [0.87, 4, 25000, 66], [0.7, 2, 50000, 25],
+    ], columns=SCORE_COLUMNS, index=["OLDER", "NEW", "ALSO_NEW", "HELD"])
+    monkeypatch.setattr(inst_sig, "latest_alpha_scores", lambda: (pd.Timestamp("2026-12-10"), scores))
 
-    df["_DATE_SORT"] = pd.to_datetime(df["DATE"], format="mixed", errors="coerce")
-    df_sorted = df.sort_values(by="_DATE_SORT", ascending=False).reset_index(drop=True)
+    _, *rows = inst_sig.alpha_table(ledger_path).children[0].children
+    symbols = [row.children[0].children.children for row in rows]
+    assert symbols == ["OLDER", "ALSO_NEW", "NEW", "HELD", "NO_PRICE"]
+    assert [s for s, row in zip(symbols, rows) if "alpha-newest-signal" in row.className] == ["ALSO_NEW", "NEW"]
+    held = rows[3].children[1]
+    assert held.children[0].children[1].children == "25.00"
+    assert "Entry score 88.00" in held.children[1].children
+    assert rows[4].children[1].children[0].children == "—"
+    assert "_newest" not in inst_sig.load_csv(watchlist_path)
 
-    # First row should be newer than or equal to 25 Sep 2026
-    assert df_sorted.iloc[0]["_DATE_SORT"] >= pd.Timestamp("2026-09-25")
-    # Verify strict descending or equal order across all rows
-    assert (df_sorted["_DATE_SORT"].diff().dropna() <= pd.Timedelta(0)).all(), "Dates are not sorted descending"
+
+def test_alpha_model_score_uses_full_peer_pool_and_current_inputs():
+    class SisModel:
+        def predict_proba(self, features):
+            assert list(features) == ["SIS", "Whale_Density", "Implied_Trades"]
+            return np.column_stack((1 - features["SIS"], features["SIS"]))
+
+    def quote(symbol, date, multiple):
+        return {
+            "SYMBOL": symbol, "DATE": date, "ATW": 100 * multiple, "ATW_3M": 100,
+            "DELIV_PER": 20 * multiple, "DELIV_PER_3M": 20,
+            "DELIVERY_TURNOVER": 10000 * multiple, "DELIVERY_TURNOVER_3M": 10000,
+        }
+
+    market = pd.DataFrame([
+        quote("A", "2026-12-10", 2), quote("B", "2026-12-10", 3), quote("STALE", "2026-12-09", 4),
+    ])
+    archive = pd.DataFrame([
+        quote("A", "2026-12-08", 1), quote("A", "2026-12-09", 1),
+        quote("B", "2026-12-03", 1), quote("STALE", "2026-12-08", 4), quote("FUTURE", "2026-12-11", 1),
+    ])
+    day, scores = score_snapshot(market, archive, SisModel())
+    assert day == pd.Timestamp("2026-12-10")
+    assert list(scores.index) == ["A", "B"]
+    # A has two tied trigger rows at ranks 1 and 2; B ranks third out of four.
+    assert scores["AI_WIN_PROBABILITY"].tolist() == pytest.approx([37.5, 75.0])
+    assert scores.loc["A", "Whale_Density"] == pytest.approx(1000)
+    assert scores.loc["A", "Implied_Trades"] == pytest.approx(100)
+
+    incomplete = market.copy()
+    incomplete["ATW_3M"] = np.nan
+    _, unavailable = score_snapshot(incomplete, archive, SisModel())
+    assert unavailable.empty
 
 
 def test_hydrate_active_watchlist_mixed_dates():

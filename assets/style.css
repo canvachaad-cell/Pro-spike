@@ -826,3 +826,46 @@ details.glass-panel .accordion-content {
     display: none;
 }
 
+/* Alpha Markups marks the most recent trigger date independently of score. */
+.alpha-newest-signal,
+.alpha-newest-signal:hover,
+.alpha-newest-signal > :first-child {
+    background-color: #302717;
+}
+.alpha-newest-signal > :first-child {
+    box-shadow: inset 3px 0 var(--accent-amber), 8px 0 12px -8px rgba(0, 0, 0, 0.55);
+}
+
+.alpha-score-cell {
+    position: relative;
+    cursor: help;
+}
+.alpha-score-detail {
+    display: none;
+    position: absolute;
+    z-index: 12;
+    top: 50%;
+    left: 100%;
+    transform: translateY(-50%);
+    width: max-content;
+    max-width: 12rem;
+    padding: 0.3rem 0.6rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.4rem;
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    font-size: 0.75rem;
+}
+.alpha-score-cell:hover .alpha-score-detail,
+.alpha-score-cell:focus .alpha-score-detail {
+    display: block;
+}
+@media (max-width: 767px) {
+    .alpha-score-detail {
+        position: static;
+        transform: none;
+        width: auto;
+        margin-top: 0.25rem;
+    }
+}
+

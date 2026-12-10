@@ -384,6 +384,10 @@ def run_scoring():
             sbia_alpha_watchlist["N_CONCURRENT"] = daily_counts
             sbia_alpha_watchlist["CROWDING_RISK"] = sbia_alpha_watchlist["N_CONCURRENT"] >= 5
             
+        # Capture exact pre-ledger evening Alpha candidates & update frozen prospective paper books
+        from prospective_alpha_logger import capture_and_update_prospective
+        capture_and_update_prospective(sbia_alpha_watchlist, df, current_date)
+
         # Integrate SBIA Ledger to track SL/TP
         from ledger_manager import update_sbia_ledger
         print("Updating SBIA Trade Ledger and applying target filters...")
@@ -404,6 +408,8 @@ def run_scoring():
 
         print(f"Path A Output: {len(sbia_alpha_active)} ACTIVE signals written to data/sbia_alpha_watchlist.csv")
     else:
+        from prospective_alpha_logger import capture_and_update_prospective
+        capture_and_update_prospective(pd.DataFrame(), df, current_date)
         print("Path A Output: No signals generated.")
 
     # -----------------------------------------------------------------

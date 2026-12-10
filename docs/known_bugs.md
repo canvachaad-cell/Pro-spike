@@ -1885,3 +1885,75 @@ even after the user generated a fresh, valid 16-character Google App Password.
 4. Hardened hook date regex to accept both em-dash (`—`) and hyphen (`-`).
 **FAILED ATTEMPTS**: None.
 **AI PROCESS**: Full root-cause audit via DEMONCORE ROOT_CAUSE, inspection of `diagnostic.py`, `metrics_errors.log`, git log hashes across remotes, dry-run push verification, and dual-remote sync.
+
+---
+
+## BUG-099 — BSE Downloader Crashes with UnicodeEncodeError on cp1252 Windows Consoles
+**STATUS**: FIXED
+**FILES**: `bse_downloader_working.py` (L1–4, L173–217)
+**SYMPTOM**: When BSE downloader functions run or are invoked in Windows console environments with default `cp1252` encoding, execution crashes immediately with `UnicodeEncodeError: 'charmap' codec can't encode character '\U0001f4c5' in position 2: character maps to <undefined>`. In automated runs, this caused BSE downloads to fail silently in try/except blocks, leaving BSE Bhav & Delivery feeds missing.
+**ROOT CAUSE**: Multi-byte unicode emoji characters (`📅`, `✅`, `❌`, `🎉`) were printed directly to `sys.stdout` without safe stream wrapping or encoding fallback.
+**FIX**:
+1. Added safe `sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')` stream guard at module entry in `bse_downloader_working.py`.
+2. Converted print statements to use clean, ASCII-safe tags (`[BSE]`, `[OK]`, `[FAIL]`, `[SUCCESS]`) to guarantee crash immunity across all terminal environments and headless schedulers.
+**FAILED ATTEMPTS**: None.
+**AI PROCESS**: Empirical reproduction in PowerShell, traceback pinpointed to line 171, implemented dual guard (stream wrapper + ASCII tags), verified via `py_compile` and standalone execution.
+
+---
+
+## BUG-100 — Corner Spike P&L Calculated Against Daily CLOSE Instead of Entry Price & Re-Trigger Parameter Drift
+**STATUS**: FIXED
+**FILES**: `dash_pages/institutional_signals.py` (`velocity_simulation`, `corner_table`, `_tab_corner`), `corner_spike_scanner.py` (`run_corner_spike_scanner`), `tests/test_corner_spike_pnl.py`
+**SYMPTOM**: On `/institutional-signals` (Corner Spike tab), active trades (`NOVUS`, `GUJJUBHAI`, `GTPL`, `ACESOFT`) displayed `+0.0%` or incorrect PnL % and shifted SL/TP % targets, with SL/TP levels diverging from `data/corner_engine_ledger.csv`. Additionally, simulation unrealized MTM ignored live quotes.
+**ROOT CAUSE**:
+1. `corner_table()` in `dash_pages/institutional_signals.py` read only `data/corner_engine_watchlist.csv` (which lacked `ENTRY_PRICE` and `CORNER_LEDGER` reconciliation) and passed `close = r.get("CLOSE")` as `entry_price` into `compute_trade_proximity()` and `_sl_tp_str()`. Because `CLOSE` is overwritten daily, `(cmp - close) / close` evaluated to ~`0.0%` instead of comparing against the ledger's `ENTRY_PRICE`.
+2. `corner_spike_scanner.py` (`run_corner_spike_scanner`) used `drop_duplicates(subset=["SYMBOL"], keep="last")`, allowing re-triggers on already-`ACTIVE` symbols to overwrite `DATE`, `STOP_LOSS`, `TAKE_PROFIT`, and `ATR14` in `corner_engine_watchlist.csv` while `update_paper_ledger()` retained the original entry in `corner_engine_ledger.csv`.
+3. `velocity_simulation()` loaded `latest_prices` strictly from static EOD `dashboard_cloud.csv` without overlaying `get_live_quotes()`.
+**FIX**:
+1. Updated `corner_table(ledger_path=CORNER_LEDGER)` in `dash_pages/institutional_signals.py` to reconcile `ACTIVE` rows against `data/corner_engine_ledger.csv`, display `DATE` and `ENTRY_PRICE`, and pass `ENTRY_PRICE` (not `CLOSE`) to `compute_trade_proximity()` and `_sl_tp_str()`.
+2. Updated `velocity_simulation()` to normalize `CLOUD_FILE` symbols and overlay `get_live_quotes()` live CMP values (with an optional `quotes` parameter for deterministic testing).
+3. Added `ENTRY_PRICE` and `_apply_active_params()` in `corner_spike_scanner.py` so retained and re-triggered `ACTIVE` symbols preserve their authoritative `ENTRY_DATE`, `ENTRY_PRICE`, `STOP_LOSS`, `TAKE_PROFIT`, and `ATR14` from `corner_engine_ledger.csv`.
+4. Added 4 unit/smoke tests in `tests/test_corner_spike_pnl.py`.
+**FAILED ATTEMPTS**: None.
+**AI PROCESS**: `DEMONCORE: ROOT_CAUSE` + `fix_before_touch` + `DEMONCORE: PLAN_DEEP` audit comparing `corner_engine_ledger.csv`, `corner_engine_watchlist.csv`, and `dashboard_cloud.csv`; verified with `py_compile` and `pytest` (`4/4` new tests pass, `69/70` total suite; 1 unrelated pre-existing snapshot failure in `test_alpha_table_integrity.py`).
+
+---
+
+## BUG-101 — Pre-Ledger SBIA Alpha Candidate Set Not Persisted Before `update_sbia_ledger()` Filtering & Hydration
+**STATUS**: FIXED
+**FILES**: `prospective_alpha_logger.py`, `calculate_active_signals.py` (L387–390, L411–413), `.agents/rules/DATA-SCHEMA.md`, `tests/test_prospective_preledger_capture.py`
+**SYMPTOM**: Historical verification of standalone `SBIA_ALPHA` and causal `MOMENTUM_LOST` exits failed to reconcile cleanly because `data/sbia_alpha_watchlist.csv` was written after `update_sbia_ledger()`, discarding skipped/closed pre-ledger candidates while `_hydrate_missing_active_watchlist()` re-injected stale `ACTIVE` ledger entries, and zero-candidate runs left no explicit session status record.
+**ROOT CAUSE**: `calculate_active_signals.py:390` passed `sbia_alpha_watchlist` directly into `update_sbia_ledger()` and persisted only the returned post-ledger `sbia_alpha_active` to `data/sbia_alpha_watchlist.csv`, overwriting the evening pre-ledger decision state without recording feed completeness, model provenance, or zero-candidate sessions.
+**FIX**:
+1. Created isolated `prospective_alpha_logger.py` providing `capture_preledger_snapshot()` and `update_prospective_paper_books()`:
+   - Persists session-level provenance (`data/alpha_preledger_sessions.csv` with `RUN_STATUS = OK_CANDIDATES | OK_ZERO_CANDIDATES | INCOMPLETE_FEED`, venue completeness vs 20d median, and `shadow_box_model.pkl` SHA-256).
+   - Persists full pre-ledger candidate keys (`data/alpha_preledger_candidates.csv`) with signal-close `ATW_SURGE_20D`, `DT_VENUE_PCT`, `CDH`, frozen Era-1 25 bp `ADDITIVE_SCORECARD`, and strictly pre-signal cached `INTEREST_COVERAGE_IMPROVING` / `VETO_STATUS` (`UNKNOWN` when absent or timestamped after close).
+   - Evaluates three frozen prospective arms (`ALPHA_CONTROL`, `ADDITIVE_SCORECARD`, `ALPHA_LOW_ATW`) side-by-side at 10 bp and 25 bp (`t+1` open fills, strict 1-stock-per-session limit, unfiltered pre-ledger `MOMENTUM_LOST` exits, `>= 100` opps / `>= 12` weeks decision gate) into `data/prospective_paper_trades.csv` and `data/prospective_paper_summary.json`.
+2. Added `capture_and_update_prospective()` hooks in `calculate_active_signals.py` right before `update_sbia_ledger()` and in the empty-archive fallback branch, leaving live scoring, ledgers, and UI untouched.
+3. Documented new CSV/JSON contracts in `.agents/rules/DATA-SCHEMA.md` and added 3 tests in `tests/test_prospective_preledger_capture.py`.
+**EMPIRICAL VERIFICATION**:
+- `python -m py_compile prospective_alpha_logger.py calculate_active_signals.py tests/test_prospective_preledger_capture.py` passed cleanly.
+- `pytest tests/test_prospective_preledger_capture.py -v` passed `3/3`.
+- `python -m pytest -s -q tests/` ran `73` tests (`72` passed, `1` pre-existing `data/sbia_alpha_watchlist.csv` `<10` rows snapshot assertion in `tests/test_alpha_table_integrity.py` documented in `BUG-100`).
+- `python diagnostic.py` passed cleanly (`4,285` rows, `NSE=2400`, `BSE=1885`, BSE delivery format & freshness valid).
+**FAILED ATTEMPTS**: Bare `pytest` without `python -m` initially lacked workspace root on `sys.path`; fixed by adding `ROOT` guard in `tests/test_prospective_preledger_capture.py`. Running `pytest` with stdout capture enabled clashed with existing scripts wrapping `sys.stdout`; verified full suite via `python -m pytest -s -q tests/`.
+**AI PROCESS**: `fix_before_touch` + `DEMONCORE: PLAN_DEEP` blast-radius mapping, pre-edit approval, isolated module creation + minimal hooks, unit tests against `tmp_path` preserving production ledgers.
+
+---
+
+## BUG-102 — Interest Coverage Trend Display Beside Alpha Score & Paper Tie-Breaker Arm
+**STATUS**: FIXED
+**FILES**: `dash_pages/institutional_signals.py` (L337–399), `prospective_alpha_logger.py` (L611–648, L819–948), `.agents/rules/DATA-SCHEMA.md`, `tests/test_prospective_preledger_capture.py`
+**SYMPTOM**: The live Institutional Signals Alpha table did not surface pre-entry `INTEREST_COVERAGE_TREND` beside `Alpha Model Score`, and the prospective paper evaluator lacked a tie-breaker arm prioritizing improving coverage only when `AI_WIN_PROBABILITY` values tie and both symbols had pre-signal data.
+**ROOT CAUSE**: `alpha_table()` in `dash_pages/institutional_signals.py` omitted `INT_COV`, and `_replay_frozen_arm()` in `prospective_alpha_logger.py` sorted strictly by `["AI_WIN_PROBABILITY", "TRIGGER_DATE", "SYMBOL"]`.
+**FIX**:
+1. Added `_sort_candidates_for_paper()` in `prospective_alpha_logger.py` and wired a 4th frozen paper arm (`ALPHA_IC_TIEBREAK` @ 10/25 bp) in `update_prospective_paper_books()`: within tied `AI_WIN_PROBABILITY` groups, only known pre-signal `YES`/`NO` slots are reordered (`YES` before `NO`), leaving `UNKNOWN` rows stationary in their baseline slots so missing data remains neutral.
+2. Updated `alpha_table()` in `dash_pages/institutional_signals.py` to compute each row's pre-signal `INT_COV` (`Improving`, `Stable`, `Deteriorating`, or `Unknown`) strictly against `trigger_date + 15:30 IST` using `_load_pre_signal_fundamental_info()`, rendering `"INT. COV"` beside `"Alpha Model Score"` with zero extra score points or ranking changes.
+3. Added 3 tests (`test_ic_tiebreaker_neutral_on_missing`, `test_ic_tiebreaker_burst_selection`, `test_alpha_table_renders_int_cov_column`) in `tests/test_prospective_preledger_capture.py`.
+**EMPIRICAL VERIFICATION**:
+- `python -m py_compile prospective_alpha_logger.py dash_pages/institutional_signals.py tests/test_prospective_preledger_capture.py` passed (exit 0).
+- `python -m pytest tests/test_prospective_preledger_capture.py -v` passed `6/6` in `23.30s`.
+- `python diagnostic.py` passed (`4,285` rows, BSE delivery format & metrics freshness valid).
+- `python -m pytest -s -q tests/` ran `77` tests (`76` passed, `1` pre-existing `data/sbia_alpha_watchlist.csv` `<10` rows snapshot assertion in `tests/test_alpha_table_integrity.py`).
+**FAILED ATTEMPTS**: Initial `try/except Exception: pass` on JSON cache load in `alpha_table()` replaced with explicit `print(f"[WARNING] ...")` before testing (`NO SILENT FAILURES` compliance).
+**AI PROCESS**: `fix_before_touch` + `DEMONCORE: PLAN_DEEP`, pre-edit approval, targeted edits, unit/integration verification preserving live scoring/rankings and ledgers.
