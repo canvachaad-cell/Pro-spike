@@ -526,7 +526,7 @@ def run_corner_spike_scanner(current_date_str: str | None = None) -> pd.DataFram
             cnt_arch += 1
 
     empty_cols = [
-        "DATE", "SYMBOL", "EXCHANGE", "CLOSE", "ARCHETYPE", "MARKET_CAP_CR", 
+        "DATE", "SYMBOL", "EXCHANGE", "ENTRY_PRICE", "CLOSE", "ARCHETYPE", "MARKET_CAP_CR", 
         "FREE_FLOAT_CR", "FLOAT_ABSORBED_PCT", "ATW", "PROMOTER_DIRECTION", "RISK_FLAGS",
         "STOP_LOSS", "TAKE_PROFIT", "ATR14", "ATR_PCT", "CONVINCING_REASON"
     ]
@@ -578,25 +578,45 @@ def run_corner_spike_scanner(current_date_str: str | None = None) -> pd.DataFram
     combined_rows = []
     price_map = df_day.drop_duplicates(subset=["SYMBOL"]).set_index("SYMBOL")["CLOSE"].to_dict() if not df_day.empty else {}
 
+    # Authoritative ACTIVE trade parameters from ledger (never overwrite on re-trigger)
+    active_ledger_map = {}
+    if not updated_ledger.empty and "STATUS" in updated_ledger.columns:
+        for _, lrow in updated_ledger[updated_ledger["STATUS"] == "ACTIVE"].iterrows():
+            active_ledger_map[str(lrow["SYMBOL"]).strip().upper()] = dict(lrow)
+
+    def _apply_active_params(row_dict: dict) -> dict:
+        sym_key = str(row_dict.get("SYMBOL", "")).strip().upper()
+        row_dict["SYMBOL"] = sym_key
+        lrow = active_ledger_map.get(sym_key)
+        if lrow:
+            row_dict["DATE"] = lrow.get("ENTRY_DATE", row_dict.get("DATE"))
+            row_dict["ENTRY_PRICE"] = lrow.get("ENTRY_PRICE", row_dict.get("ENTRY_PRICE", row_dict.get("CLOSE")))
+            row_dict["STOP_LOSS"] = lrow.get("STOP_LOSS", row_dict.get("STOP_LOSS"))
+            row_dict["TAKE_PROFIT"] = lrow.get("TAKE_PROFIT", row_dict.get("TAKE_PROFIT"))
+            row_dict["ATR14"] = lrow.get("ATR14", row_dict.get("ATR14"))
+        elif "ENTRY_PRICE" not in row_dict or pd.isna(row_dict.get("ENTRY_PRICE")):
+            row_dict["ENTRY_PRICE"] = row_dict.get("CLOSE")
+        return row_dict
+
     # 1. Retain existing active setups, updating CLOSE with today's price if in df_day
     if not existing_wl.empty:
         for _, row in existing_wl.iterrows():
-            sym = row.get("SYMBOL")
+            sym = str(row.get("SYMBOL", "")).strip().upper()
             if sym in active_syms and (df_candidates.empty or sym not in set(df_candidates["SYMBOL"])):
-                row_dict = dict(row)
+                row_dict = _apply_active_params(dict(row))
                 if sym in price_map and pd.notna(price_map[sym]) and float(price_map[sym]) > 0:
                     row_dict["CLOSE"] = round(float(price_map[sym]), 2)
                 combined_rows.append(row_dict)
 
-    # 2. Add today's freshly evaluated candidates
+    # 2. Add today's freshly evaluated candidates (preserve active ledger entry params if already active)
     if not df_candidates.empty:
         for _, row in df_candidates.iterrows():
-            combined_rows.append(dict(row))
+            combined_rows.append(_apply_active_params(dict(row)))
 
     if combined_rows:
         df_watchlist = pd.DataFrame(combined_rows).drop_duplicates(subset=["SYMBOL"], keep="last")
         if "DATE" in df_watchlist.columns:
-            df_watchlist["DATE"] = pd.to_datetime(df_watchlist["DATE"], errors="coerce").dt.strftime("%Y-%m-%d")
+            df_watchlist["DATE"] = pd.to_datetime(df_watchlist["DATE"], format="mixed", errors="coerce").dt.strftime("%Y-%m-%d")
 
         # Fix D8: Evidence-Backed Ranking Hierarchy
         promoter_rank_map = {"increasing": 3, "flat": 2, "unknown": 1, "decreasing": 0}

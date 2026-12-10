@@ -664,7 +664,7 @@ def _sim_tile(title, accent, stat_a_label, stat_a_value, stat_b_label, stat_b_va
     )
 
 
-def velocity_simulation(ledger_csv, risk_pct, ai_threshold=None, title="₹10L Velocity Simulation Status"):
+def velocity_simulation(ledger_csv, risk_pct, ai_threshold=None, title="₹10L Velocity Simulation Status", quotes=None):
     """Port of dashboard_full.py render_velocity_simulation — arithmetic verbatim."""
     capital = 1000000.0
     risk_per_trade = capital * risk_pct
@@ -687,12 +687,19 @@ def velocity_simulation(ledger_csv, risk_pct, ai_threshold=None, title="₹10L V
             live = load_csv(CLOUD_FILE)
             if live is not None and {"SYMBOL", "CLOSE"}.issubset(live.columns):
                 try:
-                    latest_prices = live.drop_duplicates(subset=["SYMBOL"]).set_index("SYMBOL")["CLOSE"].to_dict()
+                    live_clean = live.copy()
+                    live_clean["SYMBOL"] = live_clean["SYMBOL"].astype(str).str.strip().str.upper()
+                    latest_prices = live_clean.drop_duplicates(subset=["SYMBOL"]).set_index("SYMBOL")["CLOSE"].to_dict()
                 except Exception:
                     latest_prices = {}
+            live_quotes = quotes if quotes is not None else get_live_quotes()
+            for q_sym, q_info in (live_quotes or {}).items():
+                q_cmp = _num(q_info.get("cmp"))
+                if q_cmp is not None and q_cmp > 0:
+                    latest_prices[str(q_sym).strip().upper()] = q_cmp
 
             for _, row in ledger_full.iterrows():
-                sym = row.get("SYMBOL", "")
+                sym = str(row.get("SYMBOL", "")).strip().upper()
                 entry = row.get("ENTRY_PRICE")
                 sl = row.get("STOP_LOSS")
                 status = row.get("STATUS", "")
@@ -902,23 +909,79 @@ def _tab_flexgate2():
     ]
 
 
-def corner_table():
+def corner_table(ledger_path=None):
     df = load_csv(CORNER_FILE)
+
+    # Reconcile against authoritative ACTIVE trades in corner_engine_ledger.csv
+    if ledger_path and os.path.exists(ledger_path):
+        ledger_df = load_csv(ledger_path)
+        if ledger_df is not None and "STATUS" in ledger_df.columns:
+            active_ledger = ledger_df[ledger_df["STATUS"] == "ACTIVE"].copy()
+            if not active_ledger.empty:
+                if df is None:
+                    df = pd.DataFrame()
+                else:
+                    df = df.copy()
+                    if "SYMBOL" in df.columns:
+                        df["SYMBOL"] = df["SYMBOL"].astype(str).str.strip().str.upper()
+
+                cloud_df = load_csv(CLOUD_FILE)
+                cloud_prices = {}
+                if cloud_df is not None and {"SYMBOL", "CLOSE"}.issubset(cloud_df.columns):
+                    c_clean = cloud_df.copy()
+                    c_clean["SYMBOL"] = c_clean["SYMBOL"].astype(str).str.strip().str.upper()
+                    cloud_prices = c_clean.drop_duplicates("SYMBOL").set_index("SYMBOL")["CLOSE"].to_dict()
+
+                wl_by_sym = (
+                    df.drop_duplicates("SYMBOL").set_index("SYMBOL").to_dict("index")
+                    if (not df.empty and "SYMBOL" in df.columns)
+                    else {}
+                )
+                reconciled = []
+                for _, a_row in active_ledger.iterrows():
+                    s = str(a_row.get("SYMBOL", "")).strip().upper()
+                    base = dict(wl_by_sym.get(s, {}))
+                    entry_dt = pd.to_datetime(a_row.get("ENTRY_DATE", ""), format="mixed", errors="coerce")
+                    base["SYMBOL"] = s
+                    base["DATE"] = entry_dt.strftime("%Y-%m-%d") if pd.notna(entry_dt) else str(a_row.get("ENTRY_DATE", ""))
+                    base["ENTRY_PRICE"] = a_row.get("ENTRY_PRICE")
+                    base["CLOSE"] = cloud_prices.get(s, base.get("CLOSE", a_row.get("ENTRY_PRICE", 0.0)))
+                    base["STOP_LOSS"] = a_row.get("STOP_LOSS")
+                    base["TAKE_PROFIT"] = a_row.get("TAKE_PROFIT")
+                    base["ATR14"] = a_row.get("ATR14", base.get("ATR14"))
+                    if not base.get("ARCHETYPE") or pd.isna(base.get("ARCHETYPE")):
+                        base["ARCHETYPE"] = a_row.get("ARCHETYPE", "")
+                    if base.get("FLOAT_ABSORBED_PCT") is None or pd.isna(base.get("FLOAT_ABSORBED_PCT")):
+                        base["FLOAT_ABSORBED_PCT"] = a_row.get("FLOAT_ABSORBED_PCT")
+                    if not base.get("PROMOTER_DIRECTION") or pd.isna(base.get("PROMOTER_DIRECTION")):
+                        base["PROMOTER_DIRECTION"] = "unknown"
+                    if not base.get("RISK_FLAGS") or pd.isna(base.get("RISK_FLAGS")):
+                        base["RISK_FLAGS"] = "Clean Setup"
+                    if not base.get("CONVINCING_REASON") or pd.isna(base.get("CONVINCING_REASON")):
+                        base["CONVINCING_REASON"] = "-"
+                    reconciled.append(base)
+                if reconciled:
+                    df = pd.DataFrame(reconciled)
+
     if df is None:
         return _empty_panel("Run corner_spike_scanner.py to generate the Corner Spike Watchlist.")
     if df.empty:
         return _empty_panel("⚠️ No stocks passed the strict Corner Spike filters today (all clean/disciplined).")
 
     if "DATE" in df.columns:
+        df["_DATE_SORT"] = pd.to_datetime(df["DATE"], format="mixed", errors="coerce")
+        df = df.sort_values(by="_DATE_SORT", ascending=False).drop(columns=["_DATE_SORT"])
         df = df.assign(DATE=_fmt_date(df["DATE"]))
 
     quotes = get_live_quotes()
-    cols = ["SYMBOL", "ARCHETYPE", "PROMOTER_DIRECTION", "CMP", "SL_PROXIMITY", "STOP_LOSS", "TAKE_PROFIT", "ATR_PCT", "FREE_FLOAT_CR", "FLOAT_ABSORBED_PCT", "ATW", "RISK_FLAGS", "CONVINCING_REASON"]
+    cols = ["SYMBOL", "ARCHETYPE", "DATE", "PROMOTER_DIRECTION", "ENTRY_PRICE", "CMP", "SL_PROXIMITY", "STOP_LOSS", "TAKE_PROFIT", "ATR_PCT", "FREE_FLOAT_CR", "FLOAT_ABSORBED_PCT", "ATW", "RISK_FLAGS", "CONVINCING_REASON"]
     avail = [c for c in cols if c in df.columns or c in ("CMP", "SL_PROXIMITY")]
     wide = {
         "SYMBOL": "minmax(130px, 1.3fr)",
         "ARCHETYPE": "minmax(150px, 1.5fr)",
+        "DATE": "minmax(105px, 1fr)",
         "PROMOTER_DIRECTION": "minmax(120px, 1.2fr)",
+        "ENTRY_PRICE": "minmax(110px, 1.1fr)",
         "CMP": "minmax(125px, 1.2fr)",
         "SL_PROXIMITY": "minmax(145px, 1.4fr)",
         "STOP_LOSS": "minmax(140px, 1.4fr)",
@@ -959,12 +1022,13 @@ def corner_table():
     rows = []
     for _, r in df.iterrows():
         sym = str(r.get("SYMBOL", "")).strip().upper()
+        entry = r.get("ENTRY_PRICE") if pd.notna(r.get("ENTRY_PRICE")) else r.get("CLOSE")
         close = r.get("CLOSE")
         sl = r.get("STOP_LOSS")
         tp = r.get("TAKE_PROFIT")
         q = quotes.get(sym, {})
-        cmp_val = q.get("cmp") or close
-        prox = compute_trade_proximity(sym, close, sl, tp, None, cmp=cmp_val)
+        cmp_val = q.get("cmp") or close or entry
+        prox = compute_trade_proximity(sym, entry, sl, tp, None, cmp=cmp_val)
 
         cells = []
         for c in avail:
@@ -999,10 +1063,10 @@ def corner_table():
                 else:
                     cells.append(html.Div("✓ Clean", className="px-2 py-0.5 rounded-md text-xs font-medium w-fit bg-[rgba(46,204,113,0.15)] text-[#2ecc71] border border-[rgba(46,204,113,0.3)]"))
             elif c == "STOP_LOSS":
-                cells.append(html.Div(_sl_tp_str(r.get(c), close), className="text-error font-medium whitespace-nowrap font-mono tabular-nums text-right"))
+                cells.append(html.Div(_sl_tp_str(r.get(c), entry), className="text-error font-medium whitespace-nowrap font-mono tabular-nums text-right"))
             elif c == "TAKE_PROFIT":
-                cells.append(html.Div(_sl_tp_str(r.get(c), close, "+"), className="text-[#2ecc71] font-medium whitespace-nowrap font-mono tabular-nums text-right"))
-            elif c in ("CLOSE", "ATR14"):
+                cells.append(html.Div(_sl_tp_str(r.get(c), entry, "+"), className="text-[#2ecc71] font-medium whitespace-nowrap font-mono tabular-nums text-right"))
+            elif c in ("ENTRY_PRICE", "CLOSE", "ATR14"):
                 cells.append(html.Div(_f(r.get(c), "{:.2f}", "₹"), className="text-on-surface whitespace-nowrap font-mono tabular-nums text-right"))
             elif c == "ATR_PCT":
                 cells.append(html.Div(_f(r.get(c), "{:.2f}%"), className="text-primary font-semibold whitespace-nowrap font-mono tabular-nums text-right"))
@@ -1019,7 +1083,7 @@ def corner_table():
                 cells.append(html.Div("-" if raw is None or pd.isna(raw) else str(raw), className="text-on-surface"))
         rows.append(_grid_row(cells, tpl))
 
-    return _grid_table(avail, rows, min_width=1650, wide=wide, labels=labels)
+    return _grid_table(avail, rows, min_width=1800, wide=wide, labels=labels)
 
 
 def _tab_corner():
@@ -1055,7 +1119,7 @@ def _tab_corner():
                 ),
             ],
         ),
-        corner_table(),
+        corner_table(ledger_path=CORNER_LEDGER),
         velocity_simulation(CORNER_LEDGER, risk_pct=0.002, title="₹10L Corner Spike Simulation Status"),
     ]
 
