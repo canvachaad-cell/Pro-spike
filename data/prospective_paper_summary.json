@@ -1,0 +1,153 @@
+{
+  "as_of_session": "2026-12-11",
+  "n_sessions_logged": 1,
+  "run_status_counts": {
+    "OK_CANDIDATES": 1
+  },
+  "decision_gate": {
+    "distinct_forward_opps": 19,
+    "target_opps": 100,
+    "entry_weeks": 1,
+    "target_weeks": 12,
+    "ready_for_review": false
+  },
+  "arms": {
+    "ALPHA_CONTROL_10bp": {
+      "arm": "ALPHA_CONTROL",
+      "cost_bps": 10,
+      "n_closed": 0,
+      "n_open": 0,
+      "realized_pnl": 0,
+      "open_marks_pnl": 0.0,
+      "total_pnl": 0.0,
+      "inc_vs_control": 0.0,
+      "max_dd_pct": 0.0,
+      "weekly_uplift_ci": {
+        "n_weeks": 0,
+        "mean_wk_diff": 0.0,
+        "ci_lo": 0.0,
+        "ci_hi": 0.0
+      }
+    },
+    "ALPHA_IC_TIEBREAK_10bp": {
+      "arm": "ALPHA_IC_TIEBREAK",
+      "cost_bps": 10,
+      "n_closed": 0,
+      "n_open": 0,
+      "realized_pnl": 0,
+      "open_marks_pnl": 0.0,
+      "total_pnl": 0.0,
+      "inc_vs_control": 0.0,
+      "max_dd_pct": 0.0,
+      "weekly_uplift_ci": {
+        "n_weeks": 1,
+        "ci_lo": null,
+        "ci_hi": null,
+        "mean_wk_diff": 0.0
+      }
+    },
+    "ADDITIVE_SCORECARD_10bp": {
+      "arm": "ADDITIVE_SCORECARD",
+      "cost_bps": 10,
+      "n_closed": 0,
+      "n_open": 0,
+      "realized_pnl": 0,
+      "open_marks_pnl": 0.0,
+      "total_pnl": 0.0,
+      "inc_vs_control": 0.0,
+      "max_dd_pct": 0.0,
+      "weekly_uplift_ci": {
+        "n_weeks": 1,
+        "ci_lo": null,
+        "ci_hi": null,
+        "mean_wk_diff": 0.0
+      }
+    },
+    "ALPHA_LOW_ATW_10bp": {
+      "arm": "ALPHA_LOW_ATW",
+      "cost_bps": 10,
+      "n_closed": 0,
+      "n_open": 0,
+      "realized_pnl": 0,
+      "open_marks_pnl": 0.0,
+      "total_pnl": 0.0,
+      "inc_vs_control": 0.0,
+      "max_dd_pct": 0.0,
+      "weekly_uplift_ci": {
+        "n_weeks": 1,
+        "ci_lo": null,
+        "ci_hi": null,
+        "mean_wk_diff": 0.0
+      }
+    },
+    "ALPHA_CONTROL_25bp": {
+      "arm": "ALPHA_CONTROL",
+      "cost_bps": 25,
+      "n_closed": 0,
+      "n_open": 0,
+      "realized_pnl": 0,
+      "open_marks_pnl": 0.0,
+      "total_pnl": 0.0,
+      "inc_vs_control": 0.0,
+      "max_dd_pct": 0.0,
+      "weekly_uplift_ci": {
+        "n_weeks": 0,
+        "mean_wk_diff": 0.0,
+        "ci_lo": 0.0,
+        "ci_hi": 0.0
+      }
+    },
+    "ALPHA_IC_TIEBREAK_25bp": {
+      "arm": "ALPHA_IC_TIEBREAK",
+      "cost_bps": 25,
+      "n_closed": 0,
+      "n_open": 0,
+      "realized_pnl": 0,
+      "open_marks_pnl": 0.0,
+      "total_pnl": 0.0,
+      "inc_vs_control": 0.0,
+      "max_dd_pct": 0.0,
+      "weekly_uplift_ci": {
+        "n_weeks": 1,
+        "ci_lo": null,
+        "ci_hi": null,
+        "mean_wk_diff": 0.0
+      }
+    },
+    "ADDITIVE_SCORECARD_25bp": {
+      "arm": "ADDITIVE_SCORECARD",
+      "cost_bps": 25,
+      "n_closed": 0,
+      "n_open": 0,
+      "realized_pnl": 0,
+      "open_marks_pnl": 0.0,
+      "total_pnl": 0.0,
+      "inc_vs_control": 0.0,
+      "max_dd_pct": 0.0,
+      "weekly_uplift_ci": {
+        "n_weeks": 1,
+        "ci_lo": null,
+        "ci_hi": null,
+        "mean_wk_diff": 0.0
+      }
+    },
+    "ALPHA_LOW_ATW_25bp": {
+      "arm": "ALPHA_LOW_ATW",
+      "cost_bps": 25,
+      "n_closed": 0,
+      "n_open": 0,
+      "realized_pnl": 0,
+      "open_marks_pnl": 0.0,
+      "total_pnl": 0.0,
+      "inc_vs_control": 0.0,
+      "max_dd_pct": 0.0,
+      "weekly_uplift_ci": {
+        "n_weeks": 1,
+        "ci_lo": null,
+        "ci_hi": null,
+        "mean_wk_diff": 0.0
+      }
+    }
+  },
+  "interest_coverage_observational": {}
+}

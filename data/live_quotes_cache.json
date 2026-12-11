@@ -1,1 +1,363 @@
-{"timestamp": 1796903454.317851, "updated_at": "10 minutes ago", "quotes": {"GRASIM": {"cmp": 3190.0, "exchange": "NSE", "timestamp": 1796903454.317851, "time_str": "12:00:00 PM", "source": "cached"}}}
+{
+  "timestamp": 1796927898.5222068,
+  "updated_at": "2026-12-11 00:08:22",
+  "quotes": {
+    "ABBOTINDIA": {
+      "cmp": 27480.0,
+      "exchange": "NSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:19 AM",
+      "source": "live_yfinance"
+    },
+    "ACCORDTS": {
+      "cmp": 88.0,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:20 AM",
+      "source": "live_yfinance"
+    },
+    "ACESOFT": {
+      "cmp": 184.95,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:20 AM",
+      "source": "live_yfinance"
+    },
+    "ADANIPORTS": {
+      "cmp": 1882.8,
+      "exchange": "NSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:20 AM",
+      "source": "live_yfinance"
+    },
+    "ADANIPOWER": {
+      "cmp": 189.5,
+      "exchange": "NSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:20 AM",
+      "source": "live_yfinance"
+    },
+    "AEQUS": {
+      "cmp": 229.98,
+      "exchange": "NSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:20 AM",
+      "source": "live_yfinance"
+    },
+    "AIRFLOA": {
+      "cmp": 451.8,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:20 AM",
+      "source": "live_yfinance"
+    },
+    "ASTRAZEN": {
+      "cmp": 6178.0,
+      "exchange": "NSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:20 AM",
+      "source": "live_yfinance"
+    },
+    "ATALREAL": {
+      "cmp": 13.74,
+      "exchange": "NSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:20 AM",
+      "source": "live_yfinance"
+    },
+    "BIRLACORPN": {
+      "cmp": 806.15,
+      "exchange": "NSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:20 AM",
+      "source": "live_yfinance"
+    },
+    "BRGIL": {
+      "cmp": 207.5,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:20 AM",
+      "source": "live_yfinance"
+    },
+    "CAPRICORN": {
+      "cmp": 29.97,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:20 AM",
+      "source": "live_yfinance"
+    },
+    "CIPLA": {
+      "cmp": 1492.0,
+      "exchange": "NSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:20 AM",
+      "source": "live_yfinance"
+    },
+    "CREDITACC": {
+      "cmp": 952.75,
+      "exchange": "NSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:20 AM",
+      "source": "live_yfinance"
+    },
+    "DHRUVCA": {
+      "cmp": 83.92,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:20 AM",
+      "source": "live_yfinance"
+    },
+    "EXATO": {
+      "cmp": 511.85,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:20 AM",
+      "source": "live_yfinance"
+    },
+    "FARMPEACE": {
+      "cmp": 40.1,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:20 AM",
+      "source": "live_yfinance"
+    },
+    "FLUOROCHEM": {
+      "cmp": 5536.8,
+      "exchange": "NSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:20 AM",
+      "source": "live_yfinance"
+    },
+    "GALAGEX": {
+      "cmp": 9.5,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:20 AM",
+      "source": "live_yfinance"
+    },
+    "GRWRHITECH": {
+      "cmp": 7293.5,
+      "exchange": "NSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:20 AM",
+      "source": "live_yfinance"
+    },
+    "GTPL": {
+      "cmp": 53.06,
+      "exchange": "NSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:20 AM",
+      "source": "live_yfinance"
+    },
+    "GUJJUBHAI": {
+      "cmp": 75.01,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:21 AM",
+      "source": "live_yfinance"
+    },
+    "HINDUNILVR": {
+      "cmp": 2220.0,
+      "exchange": "NSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:21 AM",
+      "source": "live_yfinance"
+    },
+    "IKOMA": {
+      "cmp": 64.26,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:21 AM",
+      "source": "live_yfinance"
+    },
+    "INOVSYNTH": {
+      "cmp": 149.05,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:21 AM",
+      "source": "live_yfinance"
+    },
+    "JSWENERGY": {
+      "cmp": 478.3,
+      "exchange": "NSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:21 AM",
+      "source": "live_yfinance"
+    },
+    "KELENRG": {
+      "cmp": 18474.8,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:21 AM",
+      "source": "live_yfinance"
+    },
+    "LALPATHLAB": {
+      "cmp": 2013.3,
+      "exchange": "NSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:21 AM",
+      "source": "live_yfinance"
+    },
+    "LORDSMARK": {
+      "cmp": 63.07,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:21 AM",
+      "source": "live_yfinance"
+    },
+    "MAHALIFE": {
+      "cmp": 162.95,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:21 AM",
+      "source": "live_yfinance"
+    },
+    "MRTX": {
+      "cmp": 389.0,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:21 AM",
+      "source": "live_yfinance"
+    },
+    "NOVUS": {
+      "cmp": 204.75,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:21 AM",
+      "source": "live_yfinance"
+    },
+    "OMG": {
+      "cmp": 88.8,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:21 AM",
+      "source": "live_yfinance"
+    },
+    "PAYTM": {
+      "cmp": 1703.8,
+      "exchange": "NSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:21 AM",
+      "source": "live_yfinance"
+    },
+    "POWERMECH": {
+      "cmp": 2503.8,
+      "exchange": "NSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:21 AM",
+      "source": "live_yfinance"
+    },
+    "PPARIVAH": {
+      "cmp": 281.35,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:21 AM",
+      "source": "live_yfinance"
+    },
+    "PURPLEFIN": {
+      "cmp": 68.0,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:21 AM",
+      "source": "live_yfinance"
+    },
+    "RAJSEC": {
+      "cmp": 71.65,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:21 AM",
+      "source": "live_yfinance"
+    },
+    "RAKSAN": {
+      "cmp": 165.15,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:21 AM",
+      "source": "live_yfinance"
+    },
+    "RATNAMANI": {
+      "cmp": 2186.9,
+      "exchange": "NSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:21 AM",
+      "source": "live_yfinance"
+    },
+    "RECODE": {
+      "cmp": 285.4,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:21 AM",
+      "source": "live_yfinance"
+    },
+    "REGENCY": {
+      "cmp": 64.85,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:21 AM",
+      "source": "live_yfinance"
+    },
+    "SHELLZ": {
+      "cmp": 207.55,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:22 AM",
+      "source": "live_yfinance"
+    },
+    "SHYAMMETL": {
+      "cmp": 1347.7,
+      "exchange": "NSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:22 AM",
+      "source": "live_yfinance"
+    },
+    "SUNITATOOL": {
+      "cmp": 963.15,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:22 AM",
+      "source": "live_yfinance"
+    },
+    "SVRL": {
+      "cmp": 669.7,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:22 AM",
+      "source": "live_yfinance"
+    },
+    "TBOTEK": {
+      "cmp": 1529.6,
+      "exchange": "NSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:22 AM",
+      "source": "live_yfinance"
+    },
+    "TENNIND": {
+      "cmp": 487.5,
+      "exchange": "NSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:22 AM",
+      "source": "live_yfinance"
+    },
+    "TI": {
+      "cmp": 566.5,
+      "exchange": "NSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:22 AM",
+      "source": "live_yfinance"
+    },
+    "TPINDIA": {
+      "cmp": 12.9,
+      "exchange": "BSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:22 AM",
+      "source": "live_yfinance"
+    },
+    "WELCORP": {
+      "cmp": 2300.9,
+      "exchange": "NSE",
+      "timestamp": 1796927898.5222068,
+      "time_str": "12:08:22 AM",
+      "source": "live_yfinance"
+    }
+  }
+}
