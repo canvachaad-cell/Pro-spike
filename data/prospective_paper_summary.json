@@ -6,7 +6,7 @@
     "INCOMPLETE_FEED": 2
   },
   "decision_gate": {
-    "distinct_forward_opps": 179,
+    "distinct_forward_opps": 187,
     "target_opps": 100,
     "entry_weeks": 4,
     "target_weeks": 12,
